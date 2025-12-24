@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dYpSy Protector - Crystal Vault</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --main: #00d2ff; --glass: rgba(255, 255, 255, 0.05); }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        
+        @keyframes crystalFloat {
+            0%, 100% { transform: translateY(0) scale(1) rotate(0.5deg); }
+            50% { transform: translateY(-30px) scale(1.03) rotate(-0.5deg); }
+        }
+
+        body { 
+            background: #020617; color: #fff; font-family: 'Plus Jakarta Sans', sans-serif; 
+            min-height: 100vh; display: flex; justify-content: center; align-items: center; 
+            padding: 40px 20px; transition: 0.8s; overflow-y: auto;
+        }
+
+        /* NOTIFIKASI KITA */
+        #notif-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+        .dypsy-toast { 
+            background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(10px); border: 1px solid var(--main);
+            padding: 15px 25px; border-radius: 20px; color: #fff; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            transform: translateX(150%); transition: 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex; align-items: center; gap: 12px; font-size: 0.9rem;
+        }
+        .dypsy-toast.show { transform: translateX(0); }
+
+        .vault-card { 
+            background: var(--glass); backdrop-filter: blur(60px); border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 45px; padding: 45px; width: 100%; max-width: 600px; 
+            animation: crystalFloat 8s infinite ease-in-out; box-shadow: 0 40px 100px rgba(0,0,0,0.8);
+            position: relative;
+        }
+
+        .switcher { 
+            background: rgba(0,0,0,0.6); border-radius: 100px; padding: 8px; 
+            display: flex; position: relative; margin: 30px 0; border: 1px solid rgba(255,255,255,0.1);
+        }
+        .m-btn { flex: 1; border: none; background: transparent; color: #64748b; padding: 16px; cursor: pointer; z-index: 2; font-weight: 900; transition: 0.3s; }
+        .m-btn.active { color: #fff; }
+        .slider { position: absolute; height: calc(100% - 16px); width: calc(50% - 8px); background: var(--main); border-radius: 100px; transition: 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55); left: 8px; box-shadow: 0 0 30px var(--main); }
+
+        textarea { 
+            width: 100%; height: 200px; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1); 
+            border-radius: 25px; padding: 20px; color: var(--main); font-family: 'Consolas', monospace; outline: none; font-size: 0.85rem; resize: none;
+        }
+
+        .preview-pane { display: none; height: 350px; background: #fff; border-radius: 30px; margin-top: 30px; border: 8px solid rgba(255,255,255,0.05); overflow: hidden; }
+        iframe { width: 100%; height: 100%; border: none; }
+
+        .btn-exec { width: 100%; padding: 22px; border-radius: 22px; border: none; background: var(--main); color: #fff; font-weight: 900; margin-top: 25px; cursor: pointer; transition: 0.4s; box-shadow: 0 15px 40px rgba(0, 210, 255, 0.3); }
+        .btn-exec:hover { transform: translateY(-3px); box-shadow: 0 20px 50px rgba(0, 210, 255, 0.5); }
+
+        .mode-decrypt { --main: #ff4b2b; }
+    </style>
+</head>
+<body id="b">
+    <div id="notif-container"></div>
+
+    <div class="vault-card">
+        <h1 style="text-align: center; font-weight: 900;">dYpSy <span style="color:var(--main)">Protector</span></h1>
+        
+        <img src="https://images.unsplash.com/photo-1563986768609-322da13575f3?w=600" style="width:100%; height:120px; object-fit:cover; border-radius:25px; margin-top:20px; filter: brightness(0.6);">
+
+        <div class="switcher">
+            <button class="m-btn active" id="btn-enc" onclick="setMode('enc')">ENCRYPT HTML</button>
+            <button class="m-btn" id="btn-dec" onclick="setMode('dec')">DECRYPT SCRIPT</button>
+            <div class="slider" id="s"></div>
+        </div>
+
+        <textarea id="io" placeholder="Paste your code here..."></textarea>
+        
+        <button class="btn-exec" onclick="runEngine()">JALANKAN PROTEKSI ENGINE</button>
+        
+        <div id="pw" class="preview-pane"><iframe id="ifr"></iframe></div>
+    </div>
+
+    <script>
+        let currentMode = 'enc';
+
+        function dypsyNotif(text, icon = 'fa-shield-alt') {
+            const container = document.getElementById('notif-container');
+            const toast = document.createElement('div');
+            toast.className = 'dypsy-toast';
+            toast.innerHTML = `<i class="fas ${icon}"></i><span>${text}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => toast.classList.add('show'), 100);
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => toast.remove(), 500);
+            }, 3000);
+        }
+
+        function setMode(mode) {
+            currentMode = mode;
+            const body = document.getElementById('b');
+            const slider = document.getElementById('s');
+            const btnEnc = document.getElementById('btn-enc');
+            const btnDec = document.getElementById('btn-dec');
+
+            if(mode === 'dec') {
+                body.classList.add('mode-decrypt');
+                slider.style.left = 'calc(50% - 8px)';
+                btnDec.classList.add('active');
+                btnEnc.classList.remove('active');
+                dypsyNotif('Mode Dekripsi Aktif', 'fa-unlock');
+            } else {
+                body.classList.remove('mode-decrypt');
+                slider.style.left = '8px';
+                btnEnc.classList.add('active');
+                btnDec.classList.remove('active');
+                dypsyNotif('Mode Enkripsi Aktif', 'fa-lock');
+            }
+        }
+
+        function runEngine() {
+            const input = document.getElementById('io');
+            const iframe = document.getElementById('ifr');
+            const preview = document.getElementById('pw');
+
+            if(!input.value) {
+                dypsyNotif('Input kosong!', 'fa-exclamation-circle');
+                return;
+            }
+
+            if(currentMode === 'enc') {
+                try {
+                    // Encoding aman untuk UTF-8 (Emoji/Karakter Spesial)
+                    const encoded = btoa(encodeURIComponent(input.value).replace(/%([0-9A-F]{2})/g, (match, p1) => {
+                        return String.fromCharCode('0x' + p1);
+                    }));
+                    
+                    input.value = `<script>document.write(decodeURIComponent(Array.prototype.map.call(atob("${encoded}"), function(c) { return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2); }).join('')));<\/script>`;
+                    
+                    dypsyNotif('HTML Berhasil Diproteksi!', 'fa-check-circle');
+                } catch(e) {
+                    dypsyNotif('Error Enkripsi!', 'fa-bug');
+                }
+            } else {
+                try {
+                    // Cari string di dalam atob("")
+                    const matches = input.value.match(/atob\("([^"]+)"\)/);
+                    if(matches && matches[1]) {
+                        const decoded = decodeURIComponent(Array.prototype.map.call(atob(matches[1]), function(c) {
+                            return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2);
+                        }).join(''));
+                        input.value = decoded;
+                        dypsyNotif('Script Berhasil Dibongkar!', 'fa-key');
+                    } else {
+                        throw new Error();
+                    }
+                } catch(e) {
+                    dypsyNotif('Format Script Tidak Dikenali!', 'fa-times-circle');
+                }
+            }
+            
+            iframe.srcdoc = input.value;
+            preview.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
